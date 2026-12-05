@@ -55,6 +55,7 @@ you remember a `docker run` command longer than your arm.
 | Search/filter | ripgrep, fd, fzf, jq |
 | GitHub | `gh` |
 | Notebooks | `nb` (jupyter-ai-contrib/nb-cli), papermill, jupytext, nbconvert |
+| Agent defaults | An environment brief, skills and an `.ipynb` guard, wired into all three harnesses (next section) |
 | LSPs | pyright, bash-language-server, yaml-language-server, vscode-langservers-extracted (json + markdown), typescript-language-server, dockerfile-language-server, r-languageserver |
 
 LSPs sit on PATH and get auto-wired into opencode via the baked
@@ -89,12 +90,12 @@ is the procedure for changing it, including how to resolve a loose name
 against what the server actually has. The top-level `model` key sets the
 launch default and must name a model declared under one of the providers.
 
-The image also ships the `notebook-cli` skill at the opencode skills
-path, **fetched from upstream `jupyter-ai-contrib/nb-cli` at build
-time** (not vendored). Every fresh build pulls whatever's at HEAD of
-the upstream `skills/notebook-cli/` tree — SKILL.md plus any
-`references/*` it picks up — so the agent always sees the maintainer's
-current guidance.
+The image also ships the `notebook-cli` skill, **fetched from upstream
+`jupyter-ai-contrib/nb-cli` at build time** (not vendored). Every fresh
+build pulls whatever's at HEAD of the upstream `skills/notebook-cli/`
+tree — SKILL.md plus any `references/*` it picks up — so the agent always
+sees the maintainer's current guidance. It lives in `/opt/gds_agent/skills`
+with the other skills, and all three harnesses read it from there.
 
 User customization wins: if you bind-mount your own
 `~/.config/opencode/` from the host, your config replaces the baked one
@@ -102,6 +103,27 @@ wholesale. If you don't, the baked one runs the show. The installer now
 bootstraps `~/.config/opencode/` with copies of the baked
 `opencode.json` and `tui.json` when they're missing, so persistence can
 work out of the box without changing defaults.
+
+### Agent defaults: brief, skills, guard
+
+Every session, whichever harness runs it, starts knowing where it is. The
+source is `frontend_agent/defaults/`, baked into `/opt/gds_agent/`:
+
+- **An always-loaded brief** (`defaults/ENVIRONMENT.md`): the container is
+  throwaway, `~/work` is the host project and the only thing that persists,
+  extra mounts live under `~/mnt`, there is no root or Docker, git push needs
+  `--with-git-creds`, and what is installed. It also carries the hard rules,
+  starting with *use `nb` for every `.ipynb`*.
+- **Skills**, loaded when a task matches: `notebook-cli` (fetched from
+  upstream at build time) and the repo's own `frontend_agent/skills/`.
+- **A guard** that enforces the notebook rule: raw file or shell access to
+  an `.ipynb` is blocked with a message pointing at `nb`. It holds even with
+  approval prompts off.
+
+Each harness is wired to these through paths the host mounts below do not
+shadow, and they add to your own config instead of replacing it. Nothing
+needs setting up. `frontend_agent/defaults/README.md` has the per-harness
+locations.
 
 ## The launcher (`gdsa`)
 
@@ -123,7 +145,7 @@ docker; that's the contract.
 |---|---|
 | `gdsa claude [opts] [path]` | Claude Code in `path` (default `$PWD`), permissive |
 | `gdsa opencode [opts] [path]` | opencode in `path`, Ollama-wired, with keep-alive |
-| `gdsa copilot [opts] [path]` | Copilot CLI in `path`, permissive |
+| `gdsa copilot [opts] [path]` | Copilot CLI in `path`, permissive, with the image's `.ipynb` guard plugin |
 | `gdsa shell [opts] [path]` | Interactive bash in `path`. No harness. |
 | `gdsa update` | Replace this launcher with a fresh copy from `master` (preserving a symlinked install) |
 | `gdsa help` | Print usage |
@@ -254,6 +276,7 @@ frontend_agent/
   tui.json              # opencode TUI theme
   claude-settings.json  # baked Claude Code settings
   README.md             # this file
+  defaults/             # brief + .ipynb guard for every harness; see defaults/README.md
   skills/               # skills authored here; see skills/README.md
   # notebook-cli skill is fetched from upstream at build time
 utils/

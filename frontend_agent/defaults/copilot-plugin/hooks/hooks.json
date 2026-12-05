@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 /opt/gds_agent/ipynb_guard.py --format copilot",
+        "matcher": "view|edit|create|bash"
+      }
+    ]
+  }
+}

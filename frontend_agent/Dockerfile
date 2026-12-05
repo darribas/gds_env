@@ -9,6 +9,7 @@ RUN apt-get update \
         ripgrep \
         fd-find \
         fzf \
+        jq \
  && ln -s "$(command -v fdfind)" /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/*
 
@@ -63,11 +64,43 @@ RUN npm install -g \
 #--- R language server (into the existing gds R env) ---#
 RUN /opt/conda/envs/gds/bin/Rscript -e 'install.packages("languageserver", repos="https://cloud.r-project.org")'
 
+#--- Agent defaults: one canonical tree, wired into every harness ---#
+# /opt/gds_agent holds the environment brief, the skills and the .ipynb guard.
+# Each harness is pointed at it through a path the gdsa host mounts never
+# shadow (gdsa mounts the whole of ~/.claude and ~/.copilot from the host, so
+# nothing baked under those would be seen). See frontend_agent/defaults/README.md.
+#   * Claude Code -- its admin ("managed") locations under /etc/claude-code:
+#     CLAUDE.md (always loaded), managed-settings.d/ (the PreToolUse hook) and
+#     .claude/skills/. These merge with, and cannot be removed by, the user's
+#     own ~/.claude config.
+#   * Copilot CLI -- COPILOT_CUSTOM_INSTRUCTIONS_DIRS / COPILOT_SKILLS_DIRS
+#     (ENV below), plus the hook as a plugin gdsa loads with --plugin-dir.
+#   * opencode -- `instructions` in opencode.json, skills and plugin under
+#     ~/.config/opencode (gdsa mounts single files there, not the directory).
+COPY defaults/ENVIRONMENT.md /opt/gds_agent/instructions/gds_agent.instructions.md
+COPY defaults/ipynb_guard.py /opt/gds_agent/ipynb_guard.py
+COPY defaults/copilot-plugin /opt/gds_agent/copilot-plugin
+COPY skills/opencode-models /opt/gds_agent/skills/opencode-models
+COPY defaults/claude-managed-settings.json /etc/claude-code/managed-settings.d/50-gds-agent.json
+# notebook-cli skill: fetched from upstream so it tracks latest.
+RUN git clone --depth 1 https://github.com/jupyter-ai-contrib/nb-cli /tmp/nbcli \
+ && cp -r /tmp/nbcli/skills/notebook-cli /opt/gds_agent/skills/ \
+ && rm -rf /tmp/nbcli \
+ && mkdir -p /etc/claude-code/.claude \
+ && ln -s /opt/gds_agent/instructions/gds_agent.instructions.md /etc/claude-code/CLAUDE.md \
+ && ln -s /opt/gds_agent/skills /etc/claude-code/.claude/skills \
+ && chmod -R a+rX /opt/gds_agent /etc/claude-code \
+ && chmod a+x /opt/gds_agent/ipynb_guard.py
+
+ENV COPILOT_CUSTOM_INSTRUCTIONS_DIRS=/opt/gds_agent/instructions \
+    COPILOT_SKILLS_DIRS=/opt/gds_agent/skills
+
 #--- Baked opencode config (user mount overrides) ---#
 COPY opencode.json /home/${NB_USER}/.config/opencode/opencode.json
 COPY tui.json /home/${NB_USER}/.config/opencode/tui.json
-COPY skills/opencode-models /home/${NB_USER}/.config/opencode/skills/opencode-models
-RUN chown -R ${NB_UID}:${NB_GID} /home/${NB_USER}/.config
+COPY defaults/opencode-ipynb-guard.js /home/${NB_USER}/.config/opencode/plugin/gds-ipynb-guard.js
+RUN ln -s /opt/gds_agent/skills /home/${NB_USER}/.config/opencode/skills \
+ && chown -R ${NB_UID}:${NB_GID} /home/${NB_USER}/.config
 
 #--- Baked Claude Code settings (user mount overrides) ---#
 # No PATH override here: nb-cli's bin dir is already on PATH via the ENV line
@@ -89,23 +122,6 @@ RUN curl -fsSL https://opencode.ai/install | bash
 
 #--- nb-cli (jupyter-ai-contrib, into user HOME) ---#
 RUN curl -fsSL https://raw.githubusercontent.com/jupyter-ai-contrib/nb-cli/main/install.sh | bash
-
-#--- notebook-cli skill (fetched from upstream so it tracks latest) ---#
-# opencode picks it up from ~/.config/opencode/skills/notebook-cli/
-# Claude Code has no discoverable skills/ dir here, so both notebook-cli
-# and any repo-authored skills (see frontend_agent/skills/) get
-# concatenated into the single always-loaded ~/CLAUDE.md instead. The
-# second skill's frontmatter is stripped so it doesn't leave a stray
-# YAML block mid-file.
-RUN git clone --depth 1 https://github.com/jupyter-ai-contrib/nb-cli /tmp/nbcli \
- && mkdir -p /home/${NB_USER}/.config/opencode/skills \
- && cp -r /tmp/nbcli/skills/notebook-cli /home/${NB_USER}/.config/opencode/skills/ \
- && cp /tmp/nbcli/skills/notebook-cli/SKILL.md /home/${NB_USER}/CLAUDE.md \
- && rm -rf /tmp/nbcli \
- && printf '\n\n' >> /home/${NB_USER}/CLAUDE.md \
- && awk 'BEGIN{n=0} /^---$/{n++; next} n<2{next} {print}' \
-      /home/${NB_USER}/.config/opencode/skills/opencode-models/SKILL.md \
-      >> /home/${NB_USER}/CLAUDE.md
 
 WORKDIR /home/${NB_USER}/work
 

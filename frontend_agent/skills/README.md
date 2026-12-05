@@ -18,9 +18,9 @@ Content here should never be duplicated by hand elsewhere. Instead:
   (e.g. `.claude/skills/opencode-models -> ../../frontend_agent/skills/opencode-models`),
   so there's exactly one file on disk to edit.
 - **In the built `gds_agent` image**, `frontend_agent/Dockerfile` `COPY`s
-  each subdirectory here into `~/.config/opencode/skills/<name>/`, which
-  is where opencode looks for skills at runtime. Skills also wired into
-  `~/CLAUDE.md` (see below) get concatenated from this same file.
+  each shipped subdirectory into `/opt/gds_agent/skills/<name>/`, which every
+  harness reads (see `../defaults/README.md` for how each one is pointed
+  there).
 
 Not every skill here ships in the image. `env-packages` documents a
 *maintainer* workflow on this checkout — it needs `env/gds.yml`, `mamba`
@@ -33,38 +33,26 @@ Editing the `SKILL.md` in this directory is enough to update it
 everywhere it's wired — but wiring a *new* skill into each consumer is a
 separate, explicit step (next section).
 
-## Current wiring is per-skill, not automatic
+## Wiring is per-skill, not automatic
 
-Adding a directory here does not by itself make every harness pick it
-up — someone has to wire it:
+Adding a directory here does not by itself ship it. Someone has to wire it:
 
-- opencode: add a `COPY skills/<name> /home/${NB_USER}/.config/opencode/skills/<name>`
-  line in the Dockerfile's "baked opencode config" block. opencode reads
-  a real, discoverable `skills/` directory, so this is triggered by the
-  skill's `description`, same as it would be for Claude Code project
-  skills.
-- Claude Code, in this dev repo: add the `.claude/skills/<name>` symlink
-  described above (also description-triggered — but note `.claude/` is
-  gitignored in this repo, so this symlink is local-only and never ships
-  in the image; it exists purely so this skill is usable while working
-  in this checkout).
-- Claude Code, *inside the built image*: there's no discoverable
-  `skills/` dir wired up for it, so instead the Dockerfile's
-  `notebook-cli skill` step concatenates this skill's body (frontmatter
-  stripped) onto the single, always-loaded `~/CLAUDE.md`. That means it's
-  loaded into every Claude Code session in the container regardless of
-  what the user is doing — acceptable for a couple of small skills, but
-  don't fold large or rarely-needed skills in this way without
-  reconsidering.
+- **Claude Code, in this dev repo**: add the `.claude/skills/<name>`
+  symlink described above. `.claude/` is gitignored in this repo, so the
+  symlink is local-only; it exists purely so the skill is usable while
+  working in this checkout.
+- **Inside the built image (all harnesses)**: add a
+  `COPY skills/<name> /opt/gds_agent/skills/<name>` line to the
+  "Agent defaults" block of the Dockerfile. Claude Code, Copilot CLI and
+  opencode all read that directory, and each loads a skill only when its
+  `description` matches the task, so shipping a skill costs little context.
+
+Rules that must apply in every session belong in the always-loaded brief
+(`../defaults/ENVIRONMENT.md`) instead, not in a skill.
 
 ## Adding a new skill
 
 1. `mkdir -p frontend_agent/skills/<name>` and write `SKILL.md`.
 2. `ln -s ../../frontend_agent/skills/<name> .claude/skills/<name>` for
    local Claude Code use in this repo.
-3. Add the Dockerfile `COPY` line for opencode (see above) if it should
-   ship in the image.
-4. If it should also reach Claude Code inside the image, add another
-   `awk ... >> /home/${NB_USER}/CLAUDE.md` line to the `notebook-cli
-   skill` Dockerfile step (after the `COPY` from step 3, since it reads
-   from the copied-in file) — mind the always-loaded cost noted above.
+3. Add the Dockerfile `COPY` line above if it should ship in the image.

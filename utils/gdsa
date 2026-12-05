@@ -331,6 +331,8 @@ _cmd_copilot() {
   # Copilot CLI's own auth lives in ~/.copilot, which is always mounted, so the
   # harness still works without the git/GitHub credential set.
   _mount_git_creds
+  # The image's .ipynb guard hook ships as a plugin (see the docker run below):
+  # Copilot reads personal hooks only from ~/.copilot, which is the host's.
   for v in $(env | awk -F= '/^COPILOT_/{print $1}'); do
     ENVS+=(-e "$v")
   done
@@ -341,7 +343,7 @@ _cmd_copilot() {
     ${MOUNTS[@]+"${MOUNTS[@]}"} \
     ${ENVS[@]+"${ENVS[@]}"} \
     "$IMAGE" \
-    copilot --allow-all
+    copilot --allow-all --plugin-dir /opt/gds_agent/copilot-plugin
 }
 
 _cmd_opencode() {
