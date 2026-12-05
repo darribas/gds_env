@@ -1,0 +1,5 @@
+{
+  "name": "gds-agent",
+  "version": "1.0.0",
+  "description": "gds_agent environment defaults: route .ipynb access through the nb CLI."
+}
