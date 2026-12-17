@@ -43,7 +43,7 @@
   },"6": {
     "doc": "Docker - Build",
     "title": "Build process",
-    "content": "From the root of the repository, run: . make build . This builds the image and tags it as gds:latest (and gds:&lt;date&gt;_&lt;arch&gt;). The build log is saved to env/build_&lt;arch&gt;.log. The build installs the full conda environment defined in env/gds_&lt;arch&gt;.yml, plus a set of additional tools (Quarto, Jekyll, tippecanoe, decktape, LaTeX tools, Vim, GPQ). It can take a while — especially on first run. Once complete, verify the image was built: . docker image ls | grep gds . ",
+    "content": "From the root of the repository, run: . make build . This builds the image and tags it as gds:latest (and gds:&lt;date&gt;_&lt;arch&gt;). The build log is saved to env/build_&lt;arch&gt;.log. The build installs the full conda environment defined in env/gds_&lt;arch&gt;.yml, plus a set of additional tools (Quarto, Jekyll, tippecanoe, decktape, LaTeX tools, Vim, GPQ). It can take a while — especially on first run. Once complete, verify the image was built: . docker image ls | grep gds . Building everything at once . make all . Runs build, build_code, build_agent and test in that order, stopping at the first failure. All steps share the same image tags. ",
     "url": "/gds_env/guides/docker_build/#build-process",
     
     "relUrl": "/guides/docker_build/#build-process"
