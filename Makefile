@@ -131,6 +131,19 @@ build_agent:
 	@echo "  Run 'gdsa help' to start. First invocation prints any host-side setup you're missing."
 	@echo ""
 
+# Full pipeline: base image, both frontends, then the check notebooks.
+# Runs in order and stops at the first failure. The tags are fixed once
+# here and passed down: DATE_STAMP calls `date` on every expansion, so a
+# build crossing midnight would otherwise point build_code/build_agent/test
+# at a gds:<next-day> tag that was never built.
+all:
+	$(MAKE) --no-print-directory build image=$(image)
+	$(MAKE) --no-print-directory build_code image=$(image) \
+		code_image=$(code_image)
+	$(MAKE) --no-print-directory build_agent image=$(image) \
+		agent_image=$(agent_image)
+	$(MAKE) --no-print-directory test image=$(image)
+
 # Install the launcher symlink. Idempotent. Honours $(GDSA_BIN) override.
 # On macOS, amends ~/.zshrc or ~/.bash_profile if the bin dir isn't on PATH.
 install_gdsa:
@@ -173,4 +186,5 @@ install_gdsa:
 
 .PHONY: env-specs check-flags test write_stacks write_py_stack \
         write_r_stack write_py_explicit website website_build website_local \
-        website_clean build build_code build_agent install_gdsa
+        website_clean build build_code build_agent install_gdsa \
+        all

@@ -37,6 +37,15 @@ Once complete, verify the image was built:
 docker image ls | grep gds
 ```
 
+### Building everything at once
+
+```shell
+make all
+```
+
+Runs `build`, `build_code`, `build_agent` and `test` in that order,
+stopping at the first failure. All steps share the same image tags.
+
 ## Testing the build
 
 To run the test notebooks against a built image:
