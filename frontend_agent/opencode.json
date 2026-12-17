@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "ollama/gemma4:26b-a4b-it-qat-64k",
+  "model": "openai/qwen4-35b-a3b",
   "instructions": ["/opt/gds_agent/instructions/gds_agent.instructions.md"],
   "lsp": {
     "python": {
@@ -48,11 +48,11 @@
           "name": "qwen3.8:27b-mlx-64k-mid-thinking",
           "tool_call": true
         },
-          "muse-glimmer:30b-mlx": {
-            "name": "muse-glimmer:30b-mlx",
-            "tool_call": true
-          },
-          "gemma4:26b-a4b-it-qat-64k": {
+        "muse-glimmer:30b-mlx": {
+          "name": "muse-glimmer:30b-mlx",
+          "tool_call": true
+        },
+        "gemma4:26b-a4b-it-qat-64k": {
           "name": "gemma4:26b-a4b-it-qat-64k",
           "tool_call": true
         },
@@ -83,6 +83,14 @@
       "models": {
         "bonsai-27b": {
           "name": "bonsai-27b",
+          "tool_call": true
+        },
+        "bonsai-2-27b": {
+          "name": "bonsai-2-27b",
+          "tool_call": true
+        },
+        "qwen4-35b-a3b": {
+          "name": "qwen4-35b-a3b",
           "tool_call": true
         }
       }
