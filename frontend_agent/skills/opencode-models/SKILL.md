@@ -41,7 +41,7 @@ the container, mounted read-only from this file by `gdsa opencode`).
 - Each key under `provider.ollama.models` / `provider.openai.models` is the
   exact model tag/id as that backend serves it (everything after
   `ollama/`/`openai/` in the top-level `model` field, e.g.
-  `gemma4:12b-it-qat-128k` for Ollama, `bonsai-27b` for the OpenAI-compatible
+  `gemma4:12b-it-qat-128k` for Ollama, `bonsai-2.5-27b` for the OpenAI-compatible
   endpoint). The `name` field must repeat that same tag/id.
 - `tool_call: true` marks the model as capable of tool use — every model
   in the file currently sets this; keep it unless there is a reason not to.
@@ -113,7 +113,7 @@ it was the original/only provider.
 ## Add a model
 
 Handles both an exact tag/id (e.g. "add `gemma4:12b-it-qat-128k`" or "add
-`bonsai-27b` to the openai provider") and a loose/partial name (e.g. "add
+`bonsai-2.5-27b` to the openai provider") and a loose/partial name (e.g. "add
 muse glimmer") that needs resolving against what's actually live.
 
 1. Determine the target provider (see above) and resolve its host.

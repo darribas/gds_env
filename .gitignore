@@ -21,7 +21,7 @@ build.log
 */build*.log
 */test_*.log
 utils/provider-url.txt
-utils/openai-provider-url.txt
+utils/openai-provider-url*
 
 # Per-arch conda specs generated from env/gds.yml (audit 3.1)
 env/gds_amd64.yml
