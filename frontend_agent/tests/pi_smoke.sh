@@ -20,6 +20,13 @@ ext="${GDS_PI_EXTENSION:-$(pick /opt/gds_agent/pi-extension "$repo/frontend_agen
 export GDS_AGENT_MODELS="${GDS_AGENT_MODELS:-$(pick /opt/gds_agent/opencode.json "$repo/frontend_agent/opencode.json")}"
 export GDS_AGENT_GUARD="${GDS_AGENT_GUARD:-$(pick /opt/gds_agent/ipynb_guard.py "$repo/frontend_agent/defaults/ipynb_guard.py")}"
 PI="${PI:-pi}"
+# pi-lens is optional here: present in the image, maybe not on a host. Set
+# GDS_PI_LENS to point at a checkout or install of it, or to "" to skip it.
+lens="${GDS_PI_LENS-/opt/gds_agent/pi-lens}"
+[ -n "$lens" ] && [ ! -e "$lens" ] && lens=""
+# The flags `gdsa pi` launches with, so the guard is tested alongside them.
+flags=(-e "$ext" --tools +codemode)
+[ -n "$lens" ] && flags+=(-e "$lens")
 
 # Everything the test needs must exist before anything runs: a missing guard
 # would otherwise just show up as "not blocked", which reads like a guard bug.
@@ -51,6 +58,7 @@ fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ -n "${2:-}" ] && printf '%s
 echo "pi smoke test ($("$PI" --version 2>/dev/null || echo 'pi not found'))"
 echo "  extension: $ext"
 echo "  models:    $GDS_AGENT_MODELS"
+echo "  pi-lens:   ${lens:-(not found; its check is skipped)}"
 
 # 1. Providers: every model in opencode.json, under its provider, and nothing
 #    else under those provider names (pi's built-in openai list is replaced).
@@ -91,7 +99,7 @@ fi
 run_turn() {  # run_turn <tool> <json args>: one pi -p turn in which the model calls <tool>
   node "$here/fake_openai.mjs" "$port" "$1" "$2" & server=$!
   sleep 0.5
-  (cd "$tmp/work" && "$PI" -e "$ext" --model "$default_model" -p "go" </dev/null 2>&1)
+  (cd "$tmp/work" && "$PI" "${flags[@]}" --model "$default_model" -p "go" </dev/null 2>&1)
   kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; server=""
 }
 mkdir -p "$tmp/work"
@@ -110,6 +118,21 @@ out="$(run_turn read '{"path":"notes.txt"}')"
 if grep -q "hello from a plain file" <<<"$out"; then ok "read on a plain file goes through"
 else fail "read on a plain file did not go through" "$out"; fi
 
+# 4b. Codemode: a script's own tool calls go through the guard too.
+out="$(run_turn codemode '{"code":"return await tools.read({path: \"a.ipynb\"})"}')"
+if grep -q "Blocked by the gds_agent environment" <<<"$out"; then ok "codemode cannot read a notebook either"
+else fail "codemode read a notebook unblocked" "$out"; fi
+
+# 4c. pi-lens: writing broken Python gets a diagnostic back (pyright or ruff).
+if [ -n "$lens" ]; then
+  out="$(run_turn write '{"path":"broken.py","content":"def f():\n    return undefined_name\n"}')"
+  if grep -q "undefined_name" <<<"$out" && grep -qiE "not defined|undefined name" <<<"$out"; then
+    ok "pi-lens reports a diagnostic on broken Python"
+  else fail "pi-lens gave no diagnostic on broken Python" "$out"; fi
+else
+  echo "  skip pi-lens diagnostics (pi-lens not found)"
+fi
+
 # 5. Fail open: with the guard script missing, tool calls must still run.
 out="$(GDS_AGENT_GUARD=/nonexistent/ipynb_guard.py run_turn read '{"path":"notes.txt"}')"
 if grep -q "hello from a plain file" <<<"$out"; then ok "a missing guard fails open"
@@ -121,7 +144,7 @@ ollama_model="$(python3 -c 'import json,sys; print("ollama/" + sorted(json.load(
 export FAKE_LOG="$tmp/pings"
 node "$here/fake_openai.mjs" "$port" bash '{"command":"sleep 2"}' & server=$!
 sleep 0.5
-(cd "$tmp/work" && GDS_AGENT_KEEPALIVE_MS=300 "$PI" -e "$ext" --model "$ollama_model" -p "go" </dev/null >/dev/null 2>&1)
+(cd "$tmp/work" && GDS_AGENT_KEEPALIVE_MS=300 "$PI" "${flags[@]}" --model "$ollama_model" -p "go" </dev/null >/dev/null 2>&1)
 kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; server=""
 unset FAKE_LOG
 if grep -q "\"keep_alive\":\"5m\"" "$tmp/pings" 2>/dev/null && grep -q "\"model\":\"${ollama_model#ollama/}\"" "$tmp/pings"; then

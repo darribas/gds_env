@@ -129,7 +129,28 @@ user config: the user wins. The brief does not mention it.
 
 Also: add `pi` to `help`, the case dispatch and the header comment.
 
-### 4. Docs and defaults
+### 4. Extras: codemode and pi-lens (both on by default)
+
+- **Codemode** (`--tools +codemode`, built into pi): the model can write a
+  short script that calls the other tools and returns only filtered output.
+  That helps on a 64k window with data-heavy output. *Verified*: tool calls
+  a script makes still go through the `.ipynb` guard. Off with
+  `GDSA_PI_CODEMODE=0`.
+- **pi-lens** (`npm i -g pi-lens`, loaded with `-e /opt/gds_agent/pi-lens`):
+  LSP diagnostics and linter findings after each edit, using the LSPs the
+  image already ships for "any future harness that does". It also refuses an
+  edit to a file the model has not read. The linters are baked into the
+  image (pyright, plus ruff, shellcheck and yamllint added) so that pi-lens
+  doesn't re-download them into the throwaway `~/.pi-lens` every session.
+  About 106 MB. It has **no R language server**, so `.R` files get no
+  diagnostics. Off with `GDSA_PI_LENS=0`.
+- **Thinking blocks**: no change needed. Ctrl+T folds them, and
+  `hideThinkingBlock` in `/settings` makes that the default; it persists in
+  the mounted `~/.pi/agent`. This works only when the server sends reasoning
+  as `reasoning_content`, which llama.cpp does by default; `<think>` tags
+  left in the reply render as plain text.
+
+### 5. Docs and defaults
 
 - `ENVIRONMENT.md`: "(Claude Code, opencode, Copilot CLI)" → add pi.
 - `defaults/README.md`: add a pi row to the *Where it lands* table: brief

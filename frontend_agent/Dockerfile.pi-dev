@@ -20,6 +20,16 @@ RUN echo "cachebust=${CACHEBUST}" > /dev/null
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
  && npm cache clean --force
 
+# pi-lens and the linters it drives.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends shellcheck yamllint \
+ && rm -rf /var/lib/apt/lists/*
+RUN npm install -g pi-lens \
+ && npm cache clean --force \
+ && mkdir -p /opt/gds_agent \
+ && ln -sfn "$(npm root -g)/pi-lens" /opt/gds_agent/pi-lens
+RUN /opt/conda/envs/gds/bin/python -m pip install --no-cache-dir ruff
+
 # The shared agent defaults pi uses (same paths as ./Dockerfile).
 COPY defaults/ENVIRONMENT.md /opt/gds_agent/instructions/gds_agent.instructions.md
 COPY defaults/ipynb_guard.py /opt/gds_agent/ipynb_guard.py

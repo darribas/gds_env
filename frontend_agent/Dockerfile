@@ -10,6 +10,8 @@ RUN apt-get update \
         fd-find \
         fzf \
         jq \
+        shellcheck \
+        yamllint \
  && ln -s "$(command -v fdfind)" /usr/local/bin/fd \
  && rm -rf /var/lib/apt/lists/*
 
@@ -67,6 +69,17 @@ RUN npm install -g \
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
  && npm cache clean --force
 
+#--- pi-lens: LSP + linter feedback for pi after every edit. Loaded by
+# `gdsa pi` from /opt/gds_agent/pi-lens (symlink below). Install scripts are
+# left on: its ast-grep dependency may need them. pi maps its own modules
+# for extensions, so this does not pull in a second copy of pi. The linters
+# it drives are baked here rather than left to its auto-install, which would
+# re-download them into the throwaway ~/.pi-lens every session: pyright
+# (npm, above), ruff (below), shellcheck and yamllint (apt, top).
+RUN npm install -g pi-lens \
+ && npm cache clean --force
+RUN /opt/conda/envs/gds/bin/python -m pip install --no-cache-dir ruff
+
 #--- R language server (into the existing gds R env) ---#
 RUN /opt/conda/envs/gds/bin/Rscript -e 'install.packages("languageserver", repos="https://cloud.r-project.org")'
 
@@ -95,6 +108,7 @@ COPY defaults/claude-managed-settings.json /etc/claude-code/managed-settings.d/5
 COPY defaults/pi-extension /opt/gds_agent/pi-extension
 COPY opencode.json /opt/gds_agent/opencode.json
 COPY tests /opt/gds_agent/tests
+RUN ln -s "$(npm root -g)/pi-lens" /opt/gds_agent/pi-lens
 # notebook-cli skill: fetched from upstream so it tracks latest.
 RUN git clone --depth 1 https://github.com/jupyter-ai-contrib/nb-cli /tmp/nbcli \
  && cp -r /tmp/nbcli/skills/notebook-cli /opt/gds_agent/skills/ \

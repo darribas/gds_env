@@ -33,6 +33,9 @@
 #   GDSA_IMAGE     Image tag to run (default: gds_agent:latest)
 #   GDSA_DEV       1 = `gdsa pi` runs this checkout's pi extension, guard and
 #                  brief instead of the image's (no rebuild needed to test)
+#   GDSA_PI_CODEMODE  0 = `gdsa pi` without the codemode tool (on by default)
+#   GDSA_PI_LENS      0 = `gdsa pi` without pi-lens LSP/linter feedback (on by
+#                  default)
 #   OLLAMA_HOST    Ollama endpoint, bare host:port, no scheme (wins over
 #                  provider-url.txt) — same format Ollama's own CLI uses
 #   OPENAI_HOST    Optional second, OpenAI-compatible endpoint, bare host:port,
@@ -510,6 +513,14 @@ _cmd_pi() {
     model_args+=(--models "ollama/*,openai/*")
   fi
 
+  # Codemode: the model may write a script that calls the other tools and
+  # returns only filtered output, which saves context on big outputs. The
+  # .ipynb guard still sees every tool call a script makes.
+  local extra_args=()
+  [ "${GDSA_PI_CODEMODE:-1}" = "0" ] || extra_args+=(--tools +codemode)
+  # pi-lens: LSP diagnostics and linters after each edit.
+  [ "${GDSA_PI_LENS:-1}" = "0" ] || extra_args+=(-e /opt/gds_agent/pi-lens)
+
   # No approval flag: pi has no per-tool prompts. Project trust (.pi/ in the
   # repo) keeps pi's own prompt, deliberately -- see frontend_agent/README.md.
   # Keep-alive for Ollama runs inside the extension, not here.
@@ -523,6 +534,7 @@ _cmd_pi() {
     pi --append-system-prompt /opt/gds_agent/instructions/gds_agent.instructions.md \
        --skill /opt/gds_agent/skills \
        -e /opt/gds_agent/pi-extension \
+       ${extra_args[@]+"${extra_args[@]}"} \
        "${model_args[@]}"
 }
 
