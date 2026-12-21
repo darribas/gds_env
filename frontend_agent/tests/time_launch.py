@@ -16,7 +16,7 @@ Milestones (seconds from launch):
 
 Compare variants by setting environment variables for the whole run, e.g.
   GDSA_PI_LENS=0 python3 frontend_agent/tests/time_launch.py ~/scratch
-  PI_LENS_STARTUP_MODE=full python3 frontend_agent/tests/time_launch.py ~/scratch
+  GDSA_PI_CODEMODE=0 python3 frontend_agent/tests/time_launch.py ~/scratch
 
 The first run is reported separately: it pays one-off costs (cold disk
 cache, Docker image layers) that later runs do not.

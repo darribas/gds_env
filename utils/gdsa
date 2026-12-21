@@ -36,8 +36,8 @@
 #   GDSA_PI_CODEMODE  0 = `gdsa pi` without the codemode tool (on by default)
 #   GDSA_PI_LENS      0 = `gdsa pi` without pi-lens LSP/linter feedback (on by
 #                  default)
-#   PI_LENS_STARTUP_MODE  pi-lens session start for `gdsa pi`: quick (default),
-#                  full or minimal
+#   PI_LENS_STARTUP_MODE  forwarded to `gdsa pi` if set: quick, full or
+#                  minimal (pi-lens's own default: quick for the first session)
 #   OLLAMA_HOST    Ollama endpoint, bare host:port, no scheme (wins over
 #                  provider-url.txt) — same format Ollama's own CLI uses
 #   OPENAI_HOST    Optional second, OpenAI-compatible endpoint, bare host:port,
@@ -530,14 +530,12 @@ _cmd_pi() {
   # .ipynb guard still sees every tool call a script makes.
   local extra_args=()
   [ "${GDSA_PI_CODEMODE:-1}" = "0" ] || extra_args+=(--tools +codemode)
-  # pi-lens: LSP diagnostics and linters after each edit. Its `quick` start
-  # skips the tool preinstall (redundant: the image bakes the linters in) and
-  # the background project scans, which run through the bind mount and made
-  # startup slow; its checks after each edit are unchanged. Set
-  # PI_LENS_STARTUP_MODE=full (or minimal) to override.
+  # pi-lens: LSP diagnostics and linters after each edit. Left to choose its
+  # own start: the first session in a process (every launch here) is already
+  # `quick`. PI_LENS_STARTUP_MODE is forwarded only if you set it.
   if [ "${GDSA_PI_LENS:-1}" != "0" ]; then
     extra_args+=(-e /opt/gds_agent/pi-lens)
-    ENVS+=(-e "PI_LENS_STARTUP_MODE=${PI_LENS_STARTUP_MODE:-quick}")
+    _env_if_set PI_LENS_STARTUP_MODE
   fi
 
   # No approval flag: pi has no per-tool prompts. Project trust (.pi/ in the
