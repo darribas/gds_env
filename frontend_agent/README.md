@@ -130,6 +130,9 @@ code is the authority: `utils/gdsa` (`_cmd_pi`) and
   `ipynb_guard.py` on every tool call.
 - **Keep-alive** for Ollama lives in the extension, which knows the active
   model; there is no host-side loop as there is for opencode.
+- **Launch time** can be measured with
+  `frontend_agent/tests/time_launch.py <scratch-folder>`, which starts
+  `gdsa pi` repeatedly and reports when the UI and pi-lens are up.
 - **Codemode** (on; `GDSA_PI_CODEMODE=0` turns it off): pi's built-in tool
   that lets the model write a script calling the other tools and return
   only filtered output, which saves context on large outputs. Tool calls a
@@ -137,7 +140,10 @@ code is the authority: `utils/gdsa` (`_cmd_pi`) and
 - **pi-lens** (on; `GDSA_PI_LENS=0` turns it off): LSP diagnostics and
   linter findings after each edit, from the LSPs and linters baked in
   above. It also refuses an edit to a file the model has not read. It has
-  no R language server, so `.R` files get no diagnostics.
+  no R language server, so `.R` files get no diagnostics. It starts in
+  `quick` mode (`PI_LENS_STARTUP_MODE`, forwarded by `gdsa pi`): its full
+  start scans the project through the bind mount, which made launches
+  markedly slower; checks after each edit are the same in both modes.
 - **Sessions** persist in the mounted `~/.pi/agent`, one folder per host
   project (`--session-dir`), so `/resume` lists only this project's
   sessions. Without that, every project would share one list, because pi
