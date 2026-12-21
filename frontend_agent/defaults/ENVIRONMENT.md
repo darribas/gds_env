@@ -1,7 +1,7 @@
 # You are running inside `gds_agent`
 
 This brief is baked into the `gds_agent` image and loaded into every agent
-session (Claude Code, opencode, Copilot CLI). It describes the machine you
+session (Claude Code, opencode, Copilot CLI, pi). It describes the machine you
 are on, not the project you are working in — the project's own
 `AGENTS.md` / `CLAUDE.md`, if any, still applies on top of this.
 
@@ -38,7 +38,8 @@ are on, not the project you are working in — the project's own
   decktape.
 - **Notebooks**: `nb` (see below), papermill, jupytext, nbconvert. There is
   no Jupyter server running and none is reachable from the host.
-- **CLI tools**: git, gh, ripgrep (`rg`), fd, fzf, jq.
+- **CLI tools**: git, gh, ripgrep (`rg`), fd, fzf, jq; linters ruff,
+  shellcheck, yamllint.
 
 ## Rules
 
