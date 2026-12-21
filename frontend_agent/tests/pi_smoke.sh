@@ -36,8 +36,8 @@ for f in "$ext" "$GDS_AGENT_MODELS" "$GDS_AGENT_GUARD"; do
 done
 if [ -n "$missing" ]; then
   printf 'pi smoke test: missing files:\n%b' "$missing"
-  echo "In the image, this means it predates them: rebuild it (make build_agent_pi_dev,"
-  echo "or make build_agent). On a host, run this from a gds_env checkout."
+  echo "In the image, this means it predates them: rebuild it with"
+  echo "make build_agent. On a host, run this from a gds_env checkout."
   exit 2
 fi
 
