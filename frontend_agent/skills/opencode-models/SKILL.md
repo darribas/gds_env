@@ -45,6 +45,12 @@ the container, mounted read-only from this file by `gdsa opencode`).
   endpoint). The `name` field must repeat that same tag/id.
 - `tool_call: true` marks the model as capable of tool use — every model
   in the file currently sets this; keep it unless there is a reason not to.
+- `limit: { "context": <n>, "output": <n> }` (optional) records the model's
+  real context window and output cap in tokens. opencode requires both keys
+  when the block is present. It does not change the server; it tells the
+  harness how much it can send. `gdsa pi` reads this file too, and without
+  a `limit` it assumes a conservative 32768 / 8192, so add one for any model
+  with a bigger window (e.g. `qwen4-35b-a3b` has `65536` / `8192`).
 - The top-level `model` field is the default on launch, written as
   `<provider>/<tag>` (`ollama/<tag>` or `openai/<tag>`). It must reference
   an entry that also exists under that provider's `models` map.
@@ -60,7 +66,7 @@ the container, mounted read-only from this file by `gdsa opencode`).
   — adding a third provider from scratch is a bigger, one-off structural
   change, not a routine model add/remove, and isn't covered by this skill.
 - The file also carries `$schema: "https://opencode.ai/config.json"`. If a
-  per-model field is needed beyond `name`/`tool_call` (e.g. reasoning,
+  per-model field is needed beyond `name`/`tool_call`/`limit` (e.g. reasoning,
   temperature), check that schema rather than guessing — this skill only
   documents the fields already in use in this repo.
 
@@ -172,6 +178,8 @@ For the `openai` provider, context length is configured on that server
 entry — there's no Modelfile-style equivalent here. If asked for a
 bigger-context `openai`-provider model, say so and ask how that server
 exposes the option rather than inventing an opencode-side workaround.
+Once the server serves the bigger window, record it in that model's
+`limit.context` so the harnesses use it.
 
 This is a two-part workflow: part 1 runs on the **Ollama host** (wherever
 `OLLAMA_HOST` points — frontend_agent only talks to it over HTTP, it does

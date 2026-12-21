@@ -36,5 +36,7 @@ services:
       # - ${HOME}/.local/share/opencode:/home/jovyan/.local/share/opencode
       # - ${HOME}/.config/opencode:/home/jovyan/.config/opencode
       # - ${HOME}/.copilot:/home/jovyan/.copilot
+      # - ${HOME}/.pi/agent:/home/jovyan/.pi/agent  # pi: start it as `gdsa pi` does to get the
+      #   brief, skills, guard and models (see the pi command in utils/gdsa)
       # - ${HOME}/.config/gh:/home/jovyan/.config/gh
     entrypoint: []

@@ -15,7 +15,7 @@ Jupyter docker-stacks base. Four images:
 |---|---|---|
 | `gds` | `env/Dockerfile` + `env/installers/*.sh` | Main image: JupyterLab + conda env + CLI tools |
 | `gds_code` | `frontend_code/Dockerfile` (on top of `gds`) | code-server (VS Code in browser) |
-| `gds_agent` | `frontend_agent/Dockerfile` (on top of `gds`) | Headless agent harnesses (Claude Code, opencode, Copilot) |
+| `gds_agent` | `frontend_agent/Dockerfile` (on top of `gds`) | Headless agent harnesses (Claude Code, opencode, Copilot, pi) |
 | Binder shim | root `Dockerfile` (2 lines) | Binder entrypoint; do not confuse with the main build |
 
 ## Map

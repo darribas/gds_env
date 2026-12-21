@@ -91,7 +91,11 @@
         },
         "qwen4-35b-a3b": {
           "name": "qwen4-35b-a3b",
-          "tool_call": true
+          "tool_call": true,
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          }
         }
       }
     }
