@@ -513,6 +513,16 @@ _cmd_pi() {
     model_args+=(--models "ollama/*,openai/*")
   fi
 
+  # Sessions: pi groups them by working directory, which in here is always
+  # /home/jovyan/work, so every project would share one list and `/resume` or
+  # `--continue` could pick up another project's conversation against this
+  # project's files. Give each host project its own folder, keyed on its host
+  # path, inside the mounted ~/.pi/agent so sessions persist.
+  local host_path slug
+  host_path="$(cd "$path" && pwd -P)"
+  slug="$(printf '%s' "$host_path" | sed 's|[^A-Za-z0-9._-]|-|g')"
+  local session_args=(--session-dir "${CONTAINER_HOME}/.pi/agent/sessions/gdsa${slug}")
+
   # Codemode: the model may write a script that calls the other tools and
   # returns only filtered output, which saves context on big outputs. The
   # .ipynb guard still sees every tool call a script makes.
@@ -535,6 +545,7 @@ _cmd_pi() {
        --skill /opt/gds_agent/skills \
        -e /opt/gds_agent/pi-extension \
        ${extra_args[@]+"${extra_args[@]}"} \
+       "${session_args[@]}" \
        "${model_args[@]}"
 }
 

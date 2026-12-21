@@ -119,6 +119,7 @@ Modelled on `_cmd_opencode`.
 | Env | `OLLAMA_HOST` (resolved and DNS-pinned with the existing opencode logic), `OPENAI_HOST` if set, git tokens with `--with-git-creds`. Nothing else. |
 | Command | `pi --append-system-prompt /opt/gds_agent/instructions/gds_agent.instructions.md --skill /opt/gds_agent/skills -e /opt/gds_agent/pi-extension --models 'ollama/*,openai/*' --model "$default"` |
 | Preflight | Warn if `~/.pi/agent` is missing: first run starts fresh, and state persists there afterwards. Fail loud if `OLLAMA_HOST` cannot be resolved, as `opencode` does. |
+| Sessions | `--session-dir ~/.pi/agent/sessions/gdsa<host path, slugged>`. pi groups sessions by working directory, which is always `/home/jovyan/work` in the container, so without this every project shares one `/resume` list, and `--continue` can reopen another project's conversation against the mounted project's files. |
 | Keep-alive | In the extension (§2c). No host-side loop. |
 | Endpoints | `_resolve_endpoints`, factored out of `_cmd_opencode` and shared by both. opencode's `docker run` is byte-for-byte unchanged. |
 | `GDSA_DEV=1` | Also mount the checkout's `pi-extension/`, `ipynb_guard.py` and `ENVIRONMENT.md` over the baked copies. For iterating without a rebuild. |
