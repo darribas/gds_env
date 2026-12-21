@@ -130,19 +130,18 @@ code is the authority: `utils/gdsa` (`_cmd_pi`) and
   `ipynb_guard.py` on every tool call.
 - **Keep-alive** for Ollama lives in the extension, which knows the active
   model; there is no host-side loop as there is for opencode.
-- **Launch time** can be measured with
-  `frontend_agent/tests/time_launch.py <scratch-folder>`, which starts
-  `gdsa pi` repeatedly and reports when the UI and pi-lens are up.
 - **Codemode** (on; `GDSA_PI_CODEMODE=0` turns it off): pi's built-in tool
   that lets the model write a script calling the other tools and return
   only filtered output, which saves context on large outputs. Tool calls a
   script makes still go through the `.ipynb` guard.
-- **pi-lens** (on; `GDSA_PI_LENS=0` turns it off): LSP diagnostics and
-  linter findings after each edit, from the LSPs and linters baked in
-  above. It also refuses an edit to a file the model has not read. It has
-  no R language server, so `.R` files get no diagnostics. It adds
-  noticeably to launch time (a 13 MB extension, loaded every launch);
-  `GDSA_PI_LENS=0` skips it. `PI_LENS_STARTUP_MODE` is forwarded if set.
+- **pi-lens** (opt-in: `gdsa pi --pi-lens` or `-lens`): LSP
+  diagnostics and linter findings after each edit, from the LSPs and
+  linters baked in above, plus code-search and navigation tools. It also
+  refuses an edit to a file the model has not read. Off by default because
+  it costs on every launch (a 13 MB extension, several seconds through
+  Docker) and its findings use context; it pays off most on Python-heavy
+  work. It has no R language server, so `.R` files get no diagnostics.
+  `PI_LENS_STARTUP_MODE` is forwarded if set.
 - **Sessions** persist in the mounted `~/.pi/agent`, one folder per host
   project (`--session-dir`), so `/resume` lists only this project's
   sessions. Without that, every project would share one list, because pi
@@ -212,7 +211,7 @@ docker; that's the contract.
 | `gdsa claude [opts] [path]` | Claude Code in `path` (default `$PWD`), permissive |
 | `gdsa opencode [opts] [path]` | opencode in `path`, Ollama-wired, with keep-alive |
 | `gdsa copilot [opts] [path]` | Copilot CLI in `path`, permissive, with the image's `.ipynb` guard plugin |
-| `gdsa pi [opts] [path]` | pi in `path`, on the `opencode.json` models, with codemode and pi-lens (see *pi* above) |
+| `gdsa pi [opts] [path]` | pi in `path`, on the `opencode.json` models, with codemode; pi-lens with `--pi-lens` / `-lens` (see *pi* above) |
 | `gdsa shell [opts] [path]` | Interactive bash in `path`. No harness. |
 | `gdsa update` | Replace this launcher with a fresh copy from `master` (preserving a symlinked install) |
 | `gdsa help` | Print usage |
@@ -222,6 +221,7 @@ docker; that's the contract.
 | Option | Effect |
 |---|---|
 | `--with-git-creds`, `-git` | Mount git/GitHub credentials — `~/.ssh` (ro), `~/.config/gh` (rw), and `GITHUB_TOKEN`/`GH_TOKEN` if set. **Off by default** (audit 4.4b). No-op for `shell`, which always gets them |
+| `--pi-lens`, `-lens` | `pi` only: load pi-lens (see *pi* above). **Off by default**. Other subcommands ignore it with a note |
 | `--mount`, `-m SRC[:DST][:ro\|rw]` | Also mount host dir/file `SRC`, on top of `path`. Repeatable; works for `shell` too. `DST` defaults to `/home/jovyan/mnt/<basename of SRC>`, mode to `rw`. `SRC` must exist |
 
 For example, to work in the current repo with a data folder alongside it and a
@@ -387,7 +387,7 @@ Each of these is a decision, not a gap:
 - **pi-lens is unpinned too**, like the harnesses, and it injects its
   findings into the model's context. If it gets noisy on a small model (for
   example, treating import order as a blocker), its rules can be relaxed,
-  or switch it off with `GDSA_PI_LENS=0`.
+  or leave out `--pi-lens`.
 - **`tests/pi_smoke.sh` is not in CI.** It needs pi and Node on the runner;
   run it inside the image after a rebuild (see *pi* above).
 - **`OPENAI_API_KEY`** is accepted by `compose.yml` but forwarded by neither
