@@ -50,6 +50,28 @@ got="$("$PI" -e "$ext" --list-models 2>&1 | awk -v ps=" $providers " 'index(ps, 
 if [ "$got" = "$want" ]; then ok "models match opencode.json ($(echo "$want" | wc -l | tr -d ' ') models)"
 else fail "models differ from opencode.json" "$(diff <(echo "$want") <(echo "$got"))"; fi
 
+# 1b. Limits: a model with a `limit` block in opencode.json gets that context
+#     and output in pi, not the extension's 32K / 8K fallback. Compared in
+#     pi's --list-models display format (65536 -> 65.5K).
+want="$(python3 -c '
+import json, sys
+def fmt(n):
+    for div, unit in ((1e6, "M"), (1e3, "K")):
+        if n >= div:
+            return f"{n / div:.1f}".removesuffix(".0") + unit
+    return str(n)
+c = json.load(open(sys.argv[1]))
+for p, v in sorted(c["provider"].items()):
+    for m, spec in sorted(v.get("models", {}).items()):
+        if "limit" in spec:
+            print(p, m, fmt(spec["limit"]["context"]), fmt(spec["limit"]["output"]))' "$GDS_AGENT_MODELS")"
+if [ -z "$want" ]; then ok "no model sets a limit (nothing to check)"
+else
+  got="$("$PI" -e "$ext" --list-models 2>&1 | awk '{print $1, $2, $3, $4}' | grep -Fxf <(echo "$want" | awk '{print $1, $2, $3, $4}') | sort)"
+  if [ "$got" = "$want" ]; then ok "limits from opencode.json applied ($(echo "$want" | wc -l | tr -d ' ') models)"
+  else fail "limits from opencode.json not applied" "$(printf 'want:\n%s\ngot:\n%s' "$want" "$("$PI" -e "$ext" --list-models 2>&1 | grep -F "$(echo "$want" | awk '{print $2}')")")"; fi
+fi
+
 # 2-4. Guard, end to end through a scripted model.
 run_turn() {  # run_turn <tool> <json args>: one pi -p turn in which the model calls <tool>
   node "$here/fake_openai.mjs" "$port" "$1" "$2" & server=$!

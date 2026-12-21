@@ -84,8 +84,10 @@ self-hosted only, shadowing real OpenAI is what we want, and model refs
 1.10.0: `registerProvider` replaces the built-in list instead of merging
 into it (42 built-in models → our 3).
 
-opencode.json carries no context or output limits, so every model gets
-pi's conservative 32K / 8K unless a `limit` block is added there.
+Context and output come from each model's `limit` block in opencode.json
+(opencode's own field; it requires both `context` and `output`). A model
+without one gets a conservative 32K / 8K. `qwen4-35b-a3b` carries
+`65536` / `8192`, and the smoke test checks that every `limit` reaches pi.
 
 **b. `.ipynb` guard.** On `tool_call`, translate to the payload shape the
 existing guard reads, `{tool_name, tool_input: {path, command}}`. pi's
