@@ -8,16 +8,31 @@
 #     (uses the baked /opt/gds_agent files)
 #   * on a host with pi: bash frontend_agent/tests/pi_smoke.sh
 #     (falls back to this checkout's files when /opt/gds_agent is absent)
-# Exits non-zero on the first failure.
+# Exits 1 if any check fails, 2 if a file it needs is missing.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-pick() { [ -e "$1" ] && echo "$1" || echo "$2"; }
+# Prefer the image's baked file; fall back to this checkout's copy only when
+# that exists (inside the image, $repo is /opt, which has no checkout).
+pick() { if [ -e "$1" ] || [ ! -e "$2" ]; then echo "$1"; else echo "$2"; fi; }
 ext="${GDS_PI_EXTENSION:-$(pick /opt/gds_agent/pi-extension "$repo/frontend_agent/defaults/pi-extension")}"
 export GDS_AGENT_MODELS="${GDS_AGENT_MODELS:-$(pick /opt/gds_agent/opencode.json "$repo/frontend_agent/opencode.json")}"
 export GDS_AGENT_GUARD="${GDS_AGENT_GUARD:-$(pick /opt/gds_agent/ipynb_guard.py "$repo/frontend_agent/defaults/ipynb_guard.py")}"
 PI="${PI:-pi}"
+
+# Everything the test needs must exist before anything runs: a missing guard
+# would otherwise just show up as "not blocked", which reads like a guard bug.
+missing=""
+for f in "$ext" "$GDS_AGENT_MODELS" "$GDS_AGENT_GUARD"; do
+  [ -e "$f" ] || missing="$missing  $f\n"
+done
+if [ -n "$missing" ]; then
+  printf 'pi smoke test: missing files:\n%b' "$missing"
+  echo "In the image, this means it predates them: rebuild it (make build_agent_pi_dev,"
+  echo "or make build_agent). On a host, run this from a gds_env checkout."
+  exit 2
+fi
 
 tmp="$(mktemp -d)"
 port=$((20000 + RANDOM % 20000))
