@@ -131,6 +131,19 @@ build_agent:
 	@echo "  Run 'gdsa help' to start. First invocation prints any host-side setup you're missing."
 	@echo ""
 
+# TEMPORARY: fast pi-only layer on the existing gds_agent:latest, for testing
+# the pi harness before it merges. Remove with frontend_agent/Dockerfile.pi-dev.
+build_agent_pi_dev:
+	set -o pipefail; \
+	cd frontend_agent && \
+		docker build -t gds_agent:pi-dev --progress=plain -f Dockerfile.pi-dev \
+		--build-arg CACHEBUST=$(shell date +%s) . 2>&1 | \
+		tee build_pi_dev.log
+	@echo ""
+	@echo "  Built gds_agent:pi-dev. Try it from this checkout:"
+	@echo "    GDSA_IMAGE=gds_agent:pi-dev ./utils/gdsa pi ."
+	@echo ""
+
 # Full pipeline: base image, both frontends, then the check notebooks.
 # Runs in order and stops at the first failure. The tags are fixed once
 # here and passed down: DATE_STAMP calls `date` on every expansion, so a
@@ -186,5 +199,5 @@ install_gdsa:
 
 .PHONY: env-specs check-flags test write_stacks write_py_stack \
         write_r_stack write_py_explicit website website_build website_local \
-        website_clean build build_code build_agent install_gdsa \
+        website_clean build build_code build_agent build_agent_pi_dev install_gdsa \
         all

@@ -1,6 +1,7 @@
 # Spec: `pi` as a fourth `gds_agent` harness
 
-Status: **draft for review** (2026-12-21). Once it is built, fold what lands
+Status: **implemented on this branch, under test** (2026-12-21). See
+[Testing it](#testing-it) for the quick loop. Once it is built, fold what lands
 into `frontend_agent/README.md` and `defaults/README.md`, then delete this
 file. The README explains why a standalone spec should not outlive the build
 (audit 2.6).
@@ -77,12 +78,14 @@ never wedge the agent (the same rule the guards follow).
   set it as the default from inside the extension.
 
 **Name collision:** opencode's `openai` provider has the same name as pi's
-built-in OpenAI provider. Proposal: register over it. Because the setup is
+built-in OpenAI provider. We register over it. Because the setup is
 self-hosted only, shadowing real OpenAI is what we want, and model refs
-(`openai/qwen4-35b-a3b`) stay the same in both harnesses. *Verify while
-building*: check that `registerProvider` replaces the built-in model list
-instead of merging into it. If it merges, rename the provider to
-`openai-compat` and map the default model.
+(`openai/qwen4-35b-a3b`) stay the same in both harnesses. *Verified* on pi
+1.10.0: `registerProvider` replaces the built-in list instead of merging
+into it (42 built-in models → our 3).
+
+opencode.json carries no context or output limits, so every model gets
+pi's conservative 32K / 8K unless a `limit` block is added there.
 
 **b. `.ipynb` guard.** On `tool_call`, translate to the payload shape the
 existing guard reads, `{tool_name, tool_input: {path, command}}`. pi's
@@ -91,6 +94,18 @@ Pipe it to `/opt/gds_agent/ipynb_guard.py`. On exit 2, return
 `{ block: true, reason: stderr }`. This is the opencode plugin's logic,
 ported to pi; the guard script itself does not change.
 
+*Found in testing:* python exits 2 when it cannot open a script, too. A
+missing guard file would therefore block **every** tool call instead of
+failing open. The extension checks that the file exists first. The opencode
+plugin (`defaults/opencode-ipynb-guard.js`) has the same flaw; fix it there
+separately.
+
+**c. Keep-alive.** Every 4 minutes, if the active model is on `ollama`, POST
+`{model, keep_alive: "5m"}` to `$OLLAMA_HOST/api/generate`. It lives in the
+extension because the extension knows the active model (`session_start`,
+`model_select`). The host loop `gdsa opencode` uses has to parse state
+files to find it.
+
 ### 3. `utils/gdsa`: new `gdsa pi [opts] [path]`
 
 Modelled on `_cmd_opencode`.
@@ -98,11 +113,13 @@ Modelled on `_cmd_opencode`.
 | | |
 |---|---|
 | Options | `--with-git-creds`, `--mount`, as for the other harnesses |
-| Mounts | `~/.pi/agent` → `/home/jovyan/.pi/agent` rw (`mkdir -p` on the host first). If host `~/.config/opencode/opencode.json` exists, mount it **ro** at `/opt/gds_agent/opencode.json`. `make install_gdsa` already seeds that file, so both harnesses see the same list. |
+| Mounts | `~/.pi/agent` → `/home/jovyan/.pi/agent` rw (`mkdir -p` on the host first). The checkout's `frontend_agent/opencode.json` **ro** at `/opt/gds_agent/opencode.json`, exactly as `gdsa opencode` mounts it, so both harnesses offer the same list and edits to it need no rebuild. |
 | Env | `OLLAMA_HOST` (resolved and DNS-pinned with the existing opencode logic), `OPENAI_HOST` if set, git tokens with `--with-git-creds`. Nothing else. |
 | Command | `pi --append-system-prompt /opt/gds_agent/instructions/gds_agent.instructions.md --skill /opt/gds_agent/skills -e /opt/gds_agent/pi-extension --models 'ollama/*,openai/*' --model "$default"` |
 | Preflight | Warn if `~/.pi/agent` is missing: first run starts fresh, and state persists there afterwards. Fail loud if `OLLAMA_HOST` cannot be resolved, as `opencode` does. |
-| Keep-alive | Reuse the opencode loop, reading the active model from the newest session file in `~/.pi/agent/sessions/`. A cleaner later option is an in-extension `setInterval` that pings Ollama when `ctx.model.provider === "ollama"`, which needs no host-side loop. |
+| Keep-alive | In the extension (§2c). No host-side loop. |
+| Endpoints | `_resolve_endpoints`, factored out of `_cmd_opencode` and shared by both. opencode's `docker run` is byte-for-byte unchanged. |
+| `GDSA_DEV=1` | Also mount the checkout's `pi-extension/`, `ipynb_guard.py` and `ENVIRONMENT.md` over the baked copies. For iterating without a rebuild. |
 
 `--models` is a soft fence. A cloud login already in host `auth.json` could
 still be selected by hand with `/model`. That matches how opencode treats
@@ -119,6 +136,53 @@ Also: add `pi` to `help`, the case dispatch and the header comment.
   permission posture ("no flag: pi has no approval prompts"), repo layout.
 - `skills/opencode-models/SKILL.md`: note that the list also feeds `gdsa pi`.
 - `compose.yml`: a commented `~/.pi/agent` mount.
+
+## Testing it
+
+Three loops, from fastest to closest to the real thing. All of them run from
+a checkout of this branch. **Don't run `gdsa update`** there: it downloads
+the launcher from `master`.
+
+**1. No Docker (seconds).** `frontend_agent/tests/pi_smoke.sh` runs pi
+against `fake_openai.mjs`, a scripted stand-in for a model server, so it
+needs no GPU or Ollama. It checks:
+
+- the models match opencode.json
+- `read` and `cat` on a notebook are blocked
+- plain files go through
+- a missing guard fails open
+- keep-alive pings Ollama
+
+It uses a throwaway agent dir and never touches `~/.pi`. With pi on the host
+(`npm i -g --ignore-scripts @earendil-works/pi-coding-agent`):
+
+```bash
+bash frontend_agent/tests/pi_smoke.sh
+```
+
+**2. Dev image (about a minute, once).** `make build_agent_pi_dev` layers
+only pi onto your existing `gds_agent:latest` and tags it `gds_agent:pi-dev`.
+Then:
+
+```bash
+GDSA_IMAGE=gds_agent:pi-dev GDSA_DEV=1 ./utils/gdsa pi .
+```
+
+With `GDSA_DEV=1`, edits to the extension, guard, brief or opencode.json
+take effect on the next `gdsa pi`, with no rebuild. Only rebuild the dev
+image to pick up a new pi. The smoke test also runs inside it:
+
+```bash
+GDSA_IMAGE=gds_agent:pi-dev ./utils/gdsa shell .
+```
+
+```bash
+bash /opt/gds_agent/tests/pi_smoke.sh
+```
+
+**3. Real build (before merging).** `make build_agent`, then work through
+the list below. Afterwards, delete `Dockerfile.pi-dev` and the
+`build_agent_pi_dev` target.
 
 ## Validation
 
@@ -138,5 +202,7 @@ Also: add `pi` to `help`, the case dispatch and the header comment.
 
 - Cloud providers, `/login` flows and forwarding API keys.
 - pi packages, prompt templates and themes beyond the defaults.
-- RPC, JSON or SDK modes. `gdsa pi` is interactive only, like the others,
+- RPC, JSON or SDK modes.
+- Wiring `pi_smoke.sh` into CI. It needs pi and Node on the runner; that is
+  doable, but it is a separate decision. `gdsa pi` is interactive only, like the others,
   although `pi -p` works in `gdsa shell`.

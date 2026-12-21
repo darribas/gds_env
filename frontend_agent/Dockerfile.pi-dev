@@ -1,0 +1,28 @@
+# TEMPORARY -- for iterating on the pi harness before it is merged. Delete
+# this file and the build_agent_pi_dev target once pi ships in Dockerfile.
+#
+# Layers only the pi parts on top of an existing gds_agent image, so it builds
+# in about a minute instead of rebuilding every harness. Mirrors the pi lines
+# in ./Dockerfile; keep the two in step while both exist.
+#   make build_agent_pi_dev                  # -> gds_agent:pi-dev
+#   GDSA_IMAGE=gds_agent:pi-dev ./utils/gdsa pi .
+ARG base_image=gds_agent:latest
+FROM ${base_image}
+
+USER root
+
+ARG CACHEBUST=1
+RUN echo "cachebust=${CACHEBUST}" > /dev/null
+
+RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent \
+ && npm cache clean --force
+
+COPY defaults/pi-extension /opt/gds_agent/pi-extension
+COPY opencode.json /opt/gds_agent/opencode.json
+COPY tests /opt/gds_agent/tests
+RUN chmod -R a+rX /opt/gds_agent
+
+ENV PI_OFFLINE=1
+
+USER ${NB_UID}
+WORKDIR /home/${NB_USER}/work
